@@ -11,7 +11,10 @@ from pathlib import Path
 
 from . import audit as audit_mod
 from . import reaudit as reaudit_mod
+from . import report as report_mod
+from .gaps import unrecorded_edits
 from .inbox import append_note, mark_promoted, read_notes
+from .ingest import ingest as ingest_records
 from .ledger import LEDGER_FILE, TARGET_KINDS, Ledger, LedgerError
 from .record import record_outcome
 
@@ -186,6 +189,61 @@ def cmd_reaudit(args) -> int:
     return EXIT_OK
 
 
+def cmd_ingest(args) -> int:
+    if args.file:
+        raw = Path(args.file).read_text(encoding="utf-8")
+    else:
+        raw = sys.stdin.read()
+    stripped = raw.strip()
+    if not stripped:
+        print("0 new note(s)")
+        return EXIT_OK
+    if stripped.startswith("["):
+        records = json.loads(stripped)
+    else:
+        records = [json.loads(line) for line in stripped.splitlines() if line.strip()]
+    added = ingest_records(Path(args.dir), args.source, records)
+    print(f"{added} new note(s)")
+    return EXIT_OK
+
+
+def cmd_gaps(args) -> int:
+    ledger = _open(args)
+    rows = unrecorded_edits(ledger, Path(args.repo), pathspec=args.pathspec, since_days=args.since_days)
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return EXIT_OK
+    if not rows:
+        print("every harness edit in the window has a ledger entry")
+        return EXIT_OK
+    for commit in rows:
+        print(f"{commit['commit']}  {commit['subject'][:70]}")
+        for path in commit["files"][:4]:
+            print(f"    {path}")
+    return EXIT_OK
+
+
+def cmd_report(args) -> int:
+    ledger = _open(args)
+    data = report_mod.build(
+        ledger,
+        repo=Path(args.repo) if args.repo else None,
+        pathspec=args.pathspec,
+        stale_days=args.stale_days,
+        gaps_days=args.gaps_days,
+    )
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return EXIT_OK
+    if report_mod.is_empty(data):
+        if not args.quiet_if_empty:
+            tail = " and no blind edits" if args.repo else ""
+            print(f"ledger clean: no open problems, no unrecorded attempts{tail}")
+        return EXIT_OK
+    print(report_mod.render(data))
+    return EXIT_OK
+
+
 def cmd_export(args) -> int:
     ledger = _open(args)
     if args.format == "json":
@@ -272,6 +330,27 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export", parents=[parent], help="dump the ledger")
     p.add_argument("--format", choices=("md", "json"), default="md")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("ingest", parents=[parent], help="append deduplicated findings from a producer (JSONL)")
+    p.add_argument("--source", required=True, help="producer name, e.g. cron-incidents")
+    p.add_argument("--file", help="read JSONL from this file instead of stdin")
+    p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("gaps", parents=[parent], help="harness edits with no ledger entry")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--pathspec", default="skills/")
+    p.add_argument("--since-days", type=int, default=14)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_gaps)
+
+    p = sub.add_parser("report", parents=[parent], help="open problems, unrecorded attempts, blind edits")
+    p.add_argument("--repo")
+    p.add_argument("--pathspec", default="skills/")
+    p.add_argument("--stale-days", type=int, default=14)
+    p.add_argument("--gaps-days", type=int, default=14)
+    p.add_argument("--quiet-if-empty", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_report)
 
     return parser
 

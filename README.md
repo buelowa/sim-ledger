@@ -57,6 +57,9 @@ sim record A1 --fixed "qmd refresh completes under 300s" \
 | `show [P]` | Print problems, attempts, predictions, outcomes, domain. |
 | `audit` | Flag attempts with no outcome, and predictions stamped after the commit they describe. Exit 1 when it finds something. |
 | `reaudit --model M` | List attempts tuned against a different model (or `--harness`). |
+| `ingest --source S` | Append deduplicated findings from a producer (JSONL with `id` and `note`). |
+| `gaps --repo R` | Harness commits in the window that no attempt covers. |
+| `report` | Open problems, attempts without an outcome, blind edits. `--quiet-if-empty` for cron. |
 | `export --format md\|json` | Dump the ledger. |
 
 Global: `--dir PATH` on every subcommand, or `SIM_DIR`.
@@ -90,6 +93,18 @@ sim reaudit --model claude-opus-5
 ```
 
 Prints every open problem whose attempts were measured under a different model, with the original predictions and outcomes. This is the operation for the day you switch models: it tells you which edits were tuned to the old one, so they get re-checked instead of silently inherited. The paper's cross-model experiment is the argument — a harness evolved on one model scored *below the seed* on another before the memory was carried across.
+
+## Intake: where the work comes from
+
+A ledger nobody fills is a diary. `sim ingest` lets existing machinery feed it: a producer emits one JSON object per line on stdout with a stable `id` and a `note` naming the finding, and the tool appends only ones it has not seen for that source. Running the producer every week is safe.
+
+```
+python3 producer.py | sim ingest --source cron-incidents
+```
+
+Intake writes **problems only** — evidence with a source and a timestamp. It never writes predictions or outcomes, because a system that both finds the work and grades the fix is grading itself. Anything ingested still has to be promoted to a problem, proposed, and recorded by hand.
+
+Two producers ship in the companion install rather than here, since they read Hermes-owned state: open cron incidents that have not been followed by a successful run, and skills whose patch count dwarfs their use count. `gaps` closes the loop from the other side — it lists harness commits that no attempt mentions, which is the measure of how many edits are still being made blind.
 
 ## Relationship to a memory store
 

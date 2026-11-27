@@ -12,13 +12,24 @@ from .ledger import LedgerError, now_iso
 INBOX_FILE = "inbox.jsonl"
 
 
-def append_note(root: Path, note: str, session: str | None = None, tags: list[str] | None = None) -> dict:
+def append_note(
+    root: Path,
+    note: str,
+    session: str | None = None,
+    tags: list[str] | None = None,
+    source: str | None = None,
+    external_id: str | None = None,
+) -> dict:
     text = (note or "").strip()
     if not text:
         raise LedgerError("note cannot be empty")
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     record = {"at": now_iso(), "note": text, "session": session, "tags": list(tags or [])}
+    if source:
+        record["source"] = source
+    if external_id:
+        record["external_id"] = external_id
     line = json.dumps(record, ensure_ascii=False) + "\n"
     path = root / INBOX_FILE
     with open(path, "a", encoding="utf-8") as handle:
