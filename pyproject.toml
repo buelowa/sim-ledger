@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sim-ledger"
+version = "0.1.0"
+description = "Self-Improvement Memory for agent harnesses: record predictions before harness edits, outcomes after."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Aaron Buelow" }]
+keywords = ["agents", "harness", "self-improvement", "memory", "ledger"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/buelowa/sim-ledger"
+
+[project.scripts]
+sim = "sim_ledger.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-11-27T18:38:24Z",
+  "next_problem": 2,
+  "next_attempt": 2,
+  "problems": [
+    {
+      "id": "P1",
+      "name": "qmd refresh exceeds the 300s cron budget",
+      "opened_at": "2026-11-27T18:38:24Z",
+      "status": "open",
+      "notes": [
+        "cron timed out at 300s on qmd refresh",
+        "same timeout again on the nightly refresh"
+      ],
+      "attempts": [
+        {
+          "id": "A1",
+          "at": "2026-11-27T18:38:24Z",
+          "target_kind": "skill",
+          "target": "devops/qmd",
+          "what": "add a timeout guard and skip when the index lock is held",
+          "files": [
+            "skills/devops/qmd/SKILL.md"
+          ],
+          "predicted": [
+            "qmd refresh completes under 300s",
+            "no overlapping refresh runs"
+          ],
+          "proposed_at": "2026-11-27T18:38:24Z",
+          "evidence": [
+            "cron run 68379bfb4410"
+          ],
+          "domain": {
+            "model": "deepseek-v4.1-flash",
+            "harness": "0.23.3"
+          },
+          "observed": {
+            "fixed": [
+              "qmd refresh completes under 300s"
+            ],
+            "missed": [
+              "no overlapping refresh runs"
+            ],
+            "regressed": []
+          },
+          "observed_at": "2026-11-27T18:38:24Z",
+          "accepted": true,
+          "notes": ""
+        }
+      ]
+    }
+  ]
+}
