@@ -50,6 +50,22 @@ class ReportTests(unittest.TestCase):
         data = build(self.ledger)
         self.assertEqual(data["open_problems"][0]["recorded"], 1)
 
+    def test_pending_notes_make_the_report_non_empty(self):
+        from sim_ledger.inbox import append_note
+
+        append_note(self.root, "cron job x failing")
+        data = build(self.ledger)
+        self.assertFalse(is_empty(data))
+        self.assertEqual(data["pending_notes"], 1)
+        self.assertIn("awaiting promotion", render(data))
+
+    def test_promoted_notes_are_not_counted(self):
+        from sim_ledger.inbox import append_note, mark_promoted
+
+        append_note(self.root, "cron job x failing")
+        mark_promoted(self.root, [1], "P9")
+        self.assertEqual(build(self.ledger)["pending_notes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

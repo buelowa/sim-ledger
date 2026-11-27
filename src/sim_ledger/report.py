@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .audit import stale_attempts
 from .gaps import unrecorded_edits
+from .inbox import read_notes
 
 
 def _parse_or_none(stamp: str | None):
@@ -42,16 +43,19 @@ def build(
             "recorded": sum(1 for a in attempts if a.get("observed_at")),
         })
     gaps = unrecorded_edits(ledger, repo, pathspec=pathspec, since_days=gaps_days) if repo else []
+    pending = [note for note in read_notes(ledger.root) if not note.get("promoted_to")]
     return {
         "open_problems": problems,
         "stale_attempts": stale_attempts(ledger, days=stale_days),
         "unrecorded_edits": gaps,
+        "pending_notes": len(pending),
         "gaps_days": gaps_days,
     }
 
 
 def is_empty(data: dict) -> bool:
-    return not (data["open_problems"] or data["stale_attempts"] or data["unrecorded_edits"])
+    return not (data["open_problems"] or data["stale_attempts"]
+                or data["unrecorded_edits"] or data["pending_notes"])
 
 
 def render(data: dict) -> str:
@@ -61,6 +65,8 @@ def render(data: dict) -> str:
     gaps = data["unrecorded_edits"]
 
     head = f"{len(problems)} open problem(s)"
+    if data["pending_notes"]:
+        head += f", {data['pending_notes']} captured note(s) awaiting promotion"
     if stale:
         head += f", {len(stale)} attempt(s) without an outcome"
     if gaps:
