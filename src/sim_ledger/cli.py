@@ -13,7 +13,7 @@ from . import audit as audit_mod
 from . import reaudit as reaudit_mod
 from . import report as report_mod
 from .gaps import unrecorded_edits
-from .inbox import append_note, mark_promoted, read_notes
+from .inbox import append_note, mark_dismissed, mark_promoted, read_notes
 from .ingest import ingest as ingest_records
 from .ledger import LEDGER_FILE, TARGET_KINDS, Ledger, LedgerError
 from .record import record_outcome
@@ -55,7 +55,7 @@ def cmd_note(args) -> int:
 def cmd_inbox(args) -> int:
     notes = read_notes(Path(args.dir))
     if not args.all:
-        notes = [n for n in notes if not n.get("promoted_to")]
+        notes = [n for n in notes if not n.get("promoted_to") and not n.get("dismissed_at")]
     if args.json:
         print(json.dumps(notes, indent=2, ensure_ascii=False))
         return EXIT_OK
@@ -63,7 +63,12 @@ def cmd_inbox(args) -> int:
         print("inbox empty")
         return EXIT_OK
     for note in notes:
-        state = f" → {note['promoted_to']}" if note.get("promoted_to") else ""
+        if note.get("promoted_to"):
+            state = f" → {note['promoted_to']}"
+        elif note.get("dismissed_at"):
+            state = " dismissed"
+        else:
+            state = ""
         print(f"{note['_line']:>3}  {note['at']}  {note['note']}{state}")
     return EXIT_OK
 
@@ -87,6 +92,16 @@ def cmd_promote(args) -> int:
     mark_promoted(Path(args.dir), args.lines, problem["id"])
     ledger.save()
     print(f"{len(args.lines)} note(s) → {problem['id']}")
+    return EXIT_OK
+
+
+def cmd_dismiss(args) -> int:
+    notes = {n["_line"]: n for n in read_notes(Path(args.dir))}
+    missing = [line for line in args.lines if line not in notes]
+    if missing:
+        raise LedgerError(f"no such inbox line(s): {', '.join(map(str, missing))}")
+    marked = mark_dismissed(Path(args.dir), args.lines, reason=args.reason or "")
+    print(f"{marked} note(s) dismissed")
     return EXIT_OK
 
 
@@ -286,6 +301,11 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--new", help="new root-cause hypothesis")
     group.add_argument("--problem", help="attach to an existing problem id")
     p.set_defaults(func=cmd_promote)
+
+    p = sub.add_parser("dismiss", parents=[parent], help="mark inbox lines reviewed and not worth a problem")
+    p.add_argument("lines", type=int, nargs="+")
+    p.add_argument("--reason", default="")
+    p.set_defaults(func=cmd_dismiss)
 
     p = sub.add_parser("propose", parents=[parent], help="declare a fix and its predictions BEFORE editing")
     p.add_argument("--problem", required=True)

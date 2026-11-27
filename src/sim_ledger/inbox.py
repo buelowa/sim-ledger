@@ -62,13 +62,24 @@ def read_notes(root: Path) -> list[dict]:
 
 def mark_promoted(root: Path, lines: list[int], problem_id: str) -> int:
     """Record which inbox lines became part of a problem. Returns the count marked."""
+    return _rewrite(root, lines, {"promoted_to": problem_id})
+
+
+def mark_dismissed(root: Path, lines: list[int], reason: str = "") -> int:
+    """Record that a note was reviewed and is not worth a problem entry."""
+    from .ledger import now_iso
+
+    return _rewrite(root, lines, {"dismissed_at": now_iso(), "dismissed_reason": reason})
+
+
+def _rewrite(root: Path, lines: list[int], fields: dict) -> int:
     path = Path(root) / INBOX_FILE
     notes = read_notes(root)
     wanted = set(lines)
     marked = 0
     for note in notes:
         if note["_line"] in wanted:
-            note["promoted_to"] = problem_id
+            note.update(fields)
             marked += 1
     payload = []
     for note in notes:

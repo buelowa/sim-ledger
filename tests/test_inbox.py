@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "src")]
 
-from sim_ledger.inbox import append_note, mark_promoted, read_notes  # noqa: E402
+from sim_ledger.inbox import append_note, mark_dismissed, mark_promoted, read_notes  # noqa: E402
 from sim_ledger.ledger import LedgerError  # noqa: E402
 
 
@@ -36,6 +36,24 @@ class InboxTests(unittest.TestCase):
         notes = read_notes(self.root)
         self.assertNotIn("promoted_to", notes[0])
         self.assertEqual(notes[1]["promoted_to"], "P1")
+
+    def test_dismiss_records_reason_and_time(self):
+        append_note(self.root, "one-off")
+        marked = mark_dismissed(self.root, [1], reason="single occurrence")
+        self.assertEqual(marked, 1)
+        note = read_notes(self.root)[0]
+        self.assertEqual(note["dismissed_reason"], "single occurrence")
+        self.assertTrue(note["dismissed_at"])
+        self.assertNotIn("promoted_to", note)
+
+    def test_dismissed_note_is_not_pending(self):
+        from sim_ledger.ledger import Ledger
+        from sim_ledger.report import build
+
+        append_note(self.root, "one-off")
+        mark_dismissed(self.root, [1], reason="noise")
+        ledger = Ledger.new(self.root)
+        self.assertEqual(build(ledger)["pending_notes"], 0)
 
     def test_read_missing_inbox_is_empty(self):
         self.assertEqual(read_notes(self.root), [])

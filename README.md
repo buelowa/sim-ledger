@@ -58,6 +58,7 @@ sim record A1 --fixed "qmd refresh completes under 300s" \
 | `audit` | Flag attempts with no outcome, and predictions stamped after the commit they describe. Exit 1 when it finds something. |
 | `reaudit --model M` | List attempts tuned against a different model (or `--harness`). |
 | `ingest --source S` | Append deduplicated findings from a producer (JSONL with `id` and `note`). |
+| `dismiss LINES` | Mark notes reviewed and not worth a problem; drops them from the pending count. |
 | `gaps --repo R` | Harness commits in the window that no attempt covers. |
 | `report` | Open problems, attempts without an outcome, blind edits. `--quiet-if-empty` for cron. |
 | `export --format md\|json` | Dump the ledger. |

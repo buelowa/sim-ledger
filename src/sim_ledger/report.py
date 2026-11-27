@@ -43,7 +43,10 @@ def build(
             "recorded": sum(1 for a in attempts if a.get("observed_at")),
         })
     gaps = unrecorded_edits(ledger, repo, pathspec=pathspec, since_days=gaps_days) if repo else []
-    pending = [note for note in read_notes(ledger.root) if not note.get("promoted_to")]
+    pending = [
+        note for note in read_notes(ledger.root)
+        if not note.get("promoted_to") and not note.get("dismissed_at")
+    ]
     return {
         "open_problems": problems,
         "stale_attempts": stale_attempts(ledger, days=stale_days),
