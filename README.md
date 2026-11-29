@@ -61,6 +61,7 @@ sim record A1 --fixed "qmd refresh completes under 300s" \
 | `dismiss LINES` | Mark notes reviewed and not worth a problem; drops them from the pending count. |
 | `gaps --repo R` | Harness commits in the window that no attempt covers. |
 | `report` | Open problems, attempts without an outcome, blind edits. `--quiet-if-empty` for cron. |
+| `health` | Meta-audit: is the ledger being used, are predictions informative, is the intake noise? |
 | `export --format md\|json` | Dump the ledger. |
 
 Global: `--dir PATH` on every subcommand, or `SIM_DIR`.
@@ -106,6 +107,12 @@ python3 producer.py | sim ingest --source cron-incidents
 Intake writes **problems only** — evidence with a source and a timestamp. It never writes predictions or outcomes, because a system that both finds the work and grades the fix is grading itself. Anything ingested still has to be promoted to a problem, proposed, and recorded by hand.
 
 Two producers ship in the companion install rather than here, since they read Hermes-owned state: open cron incidents that have not been followed by a successful run, and skills whose patch count dwarfs their use count. `gaps` closes the loop from the other side — it lists harness commits that no attempt mentions, which is the measure of how many edits are still being made blind.
+
+## Is it worth keeping?
+
+A ledger that nobody reads is worse than none, because it looks like rigor. `sim health` asks whether this one is earning its keep, from the ledger's own data: how many attempts were proposed, how many came back with an outcome, how predictions split between fixed and missed, which `target_kind` dominates, how many problems opened versus closed, and whether the intake is being promoted or dismissed. It ends with one of six verdicts — `no-data`, `unused`, `noisy`, `uninformative`, `not-converging`, `working` — and no score.
+
+The verdict is a prompt to change the ledger, not a grade. `noisy` means raise the producer thresholds or drop a producer. `unused` means the proposal step costs more than it returns, so shrink it. `uninformative` means the predictions are too easy to be evidence. `not-converging` means stop opening problems until some close.
 
 ## Relationship to a memory store
 

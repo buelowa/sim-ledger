@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from . import audit as audit_mod
+from . import health as health_mod
 from . import reaudit as reaudit_mod
 from . import report as report_mod
 from .gaps import unrecorded_edits
@@ -259,6 +260,17 @@ def cmd_report(args) -> int:
     return EXIT_OK
 
 
+def cmd_health(args) -> int:
+    ledger = _open(args)
+    data = health_mod.build(ledger, days=args.days)
+    if args.json:
+        state, sentence = health_mod.verdict(data)
+        print(json.dumps({**data, "state": state, "verdict": sentence}, indent=2))
+        return EXIT_OK
+    print(health_mod.render(data))
+    return EXIT_OK
+
+
 def cmd_export(args) -> int:
     ledger = _open(args)
     if args.format == "json":
@@ -371,6 +383,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--quiet-if-empty", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("health", parents=[parent], help="is the ledger earning its keep?")
+    p.add_argument("--days", type=int, default=90)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_health)
 
     return parser
 
